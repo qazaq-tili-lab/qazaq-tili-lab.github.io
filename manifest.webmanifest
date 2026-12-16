@@ -1,0 +1,16 @@
+{
+  "name": "Qazaq Tili Lab · ҰБТ",
+  "short_name": "Qazaq Tili Lab",
+  "description": "Қазақ тілі мен әдебиетінен ҰБТ-ға дайындық",
+  "lang": "kk",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#06291e",
+  "theme_color": "#06291e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
