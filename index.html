@@ -13,9 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Qazaq Tili Lab">
 <meta property="og:title" content="Qazaq Tili Lab · ҰБТ">
-<meta property="og:type" content="website">
-<meta property="og:url" content="https://qazaq-tili-lab.github.io/">
-<meta property="og:image" content="https://qazaq-tili-lab.github.io/icon-512.png">
+<meta property="og:image" content="icon-512.png">
 <meta name="claude:search" content="Қазақ тілі мен әдебиетінен ҰБТ-ға дайындалатын 11-сынып оқушыларына арналған оқу сайты. Оқушы бастапқы тест тапсырады, қателер дәптерін жүргізеді, әлсіз тақырыптар бойынша күндік жаттығу орындайды және ЖИ көмекшісінен сұрайды. Жасыл фон мен алтын түсті ою-өрнекті безендіру, дыбыс әсерлері және мәтінді дауыстап оқу бар.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -304,6 +302,7 @@ footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mute);font-si
 
 <script>window.STANDALONE=true;window.FULL_AI="https://claude.ai/artifact/HLkgTjbdBX2Xxhi8b71izH"</script>
 <script src="data.js"></script>
+<script src="kb.js"></script>
 <script>
 {
 const D=window.QTL, T=D.topics, Q=D.q;
@@ -506,7 +505,30 @@ function renderAI(){if(!$('#chips').children.length){$('#chips').innerHTML=CHIPS
  aiModeNote()}
 function aiModeNote(){if(window.STANDALONE&&!sample){$('#aiMode').innerHTML='Бұл нұсқада көмекші оқу қорымен жұмыс істейді. Claude моделімен толық ЖИ көмекші: <a href="'+window.FULL_AI+'#ai">claude.ai нұсқасы</a>';return}
  $('#aiMode').textContent=sample?'ЖИ режимі: Claude моделі. Жауапты әрқашан ережемен салыстырып тексер.':'Офлайн режим: ЖИ қосылғанша сұрақ оқу қорынан кілт сөздер арқылы ізделеді.'}
-function localTopic(text){const s=text.toLowerCase();let best=null,bs=0;T.forEach(t=>{let sc=0;t.kw.forEach(k=>{if(s.includes(k))sc+=k.length>5?2:1});if(s.includes(t.name.toLowerCase()))sc+=3;if(sc>bs){bs=sc;best=t}});return bs?best:null}
+/* ---------- Оқу қорынан сұрақ–жауап іздеу ----------
+   Сұрақ сөздерге бөлінеді, сұраулық сөздер алынып тасталады, әр сөз білім қорындағы жазбалармен
+   түбірі бойынша салыстырылады (сирек сөзге үлкен салмақ). Ең жақын жазбаның дайын жауабы беріледі. */
+const STOP=new Set('және мен пен бен да де та те ма ме ба бе па пе ше ғой деген дегеніміз деп не неше нешеу нешінші қандай қай қалай кім кімнің кімдікі неге неліктен қашан қайда қанша нені ненің неден немен түрлері түрі түрлерін ережесі туралы айтып бер беріңіз түсіндір түсіндіріңіз мысал мысалы мысалдар деген не? бұл осы сол ол бір екі және бар жоқ керек болады болып ажырату ажыратамын айырмасы айырмашылығы'.split(' '));
+const KEEP=new Set(['айырмасы','түрлері','авторы']);
+const norm=s=>String(s).toLowerCase().replace(/ё/g,'е').replace(/[«»"“”'‘’().,!?:;—–\-\/]+/g,' ');
+const toks=s=>norm(s).split(/\s+/).filter(w=>w.length>1);
+const sig=s=>toks(s).filter(w=>!STOP.has(w)||KEEP.has(w));
+const SUF=/^(лар|лер|дар|дер|тар|тер)?(ымыз|іміз|ыңыз|іңіз|ым|ім|ың|ің|сы|сі|ы|і)?(ның|нің|дың|дің|тың|тің|ға|ге|қа|ке|на|не|ны|ні|ды|ді|ты|ті|нда|нде|да|де|та|те|дан|ден|тан|тен|нан|нен|мен|бен|пен|а|е|н)?(ғы|гі|қы|кі)?$/;
+const same=(a,b)=>{if(a===b)return true;const[s,l]=a.length<b.length?[a,b]:[b,a];if(s.length<3)return false;if(l.startsWith(s)&&SUF.test(l.slice(s.length)))return true;return s.length>=6&&l.slice(0,6)===s.slice(0,6)};
+let DOCS=null;
+function buildDocs(){const L=[];
+ (window.QTL_KB||[]).forEach((d,i)=>L.push({id:'k'+i,t:d.t,key:sig(d.k),body:sig(d.a),q:d.k,a:d.a}));
+ Q.filter(q=>!/^AI/.test(q.id)).forEach(q=>{let right;if(q.type==='match')right=q.pairs.map(p=>p[0]+' — '+p[1]).join('; ');else right=(Array.isArray(q.a)?q.a:[q.a]).map(i=>q.o[i]).join(', ');
+  L.push({id:q.id,t:q.t,key:sig(q.q+' '+right),body:sig(q.e),q:q.q,a:'Жауабы: '+right+'. '+q.e})});
+ DOCS=L}
+function kbSearch(text){if(!DOCS)buildDocs();const qs=[...new Set(sig(text))];if(!qs.length)return[];
+ const N=DOCS.length,idf={};qs.forEach(w=>{const df=DOCS.filter(d=>d.key.some(x=>same(w,x))).length;idf[w]=Math.log((N+1)/(df+1))+0.2});
+ return DOCS.map(d=>{let s=0,hit=0;qs.forEach(w=>{if(d.key.some(x=>same(w,x))){s+=idf[w];hit++}else if(d.body.some(x=>same(w,x)))s+=idf[w]*0.25});
+  s*=hit/qs.length+0.5;if(d.id[0]==='k')s*=1.15;return{d,s,hit}}).filter(x=>x.hit>0).sort((a,b)=>b.s-a.s)}
+function kbAnswer(text){const R=kbSearch(text);const top=R[0];
+ if(!top||top.s<1.6)return{answer:'Бұл сұраққа оқу қорынан сенімді жауап таппадым. Сұрақты басқаша жазып көр: термин атауын (мысалы, «есімше», «метафора») немесе автор мен шығарманың атын қос.',offline:true,related:R.slice(0,3).map(x=>x.d.q)};
+ const rel=R.slice(1).filter(x=>x.s>top.s*0.6&&x.d.a!==top.d.a).slice(0,2).map(x=>x.d.id[0]==='k'?x.d.q:x.d.q);
+ return{topic:top.d.t,answer:top.d.a,tip:'Ережесін ашып, осы тақырыптан жаттығу орында.',offline:true,related:rel}}
 function botMsg(o,user){const d=document.createElement('div');d.className='msg bot';const t=o.topic&&tById(o.topic);
  const lbl=document.createElement('span');lbl.className='lbl';lbl.textContent=t?'Тақырып: '+t.name:(o.offline?'Оқу қоры':'ЖИ көмекші');d.appendChild(lbl);
  const p=document.createElement('div');p.textContent=o.answer;d.appendChild(p);
@@ -515,7 +537,9 @@ function botMsg(o,user){const d=document.createElement('div');d.className='msg b
  const a=document.createElement('div');a.className='acts';
  const sb=document.createElement('button');sb.className='soft';sb.type='button';sb.textContent='Тыңдау';sb.onclick=()=>speak([o.answer,o.example&&'Мысал: '+o.example,o.tip].filter(Boolean).join(' '),sb);a.appendChild(sb);
  if(t){a.insertAdjacentHTML('beforeend',`<button class="ghost" type="button" data-topic="${t.id}">Ережені ашу</button><button class="gold" type="button" data-train="${t.id}">Жаттығуға өту</button>`)}
- d.appendChild(a);$('#log').appendChild(d);d.scrollIntoView({behavior:'smooth',block:'nearest'});sfx.pop()}
+ d.appendChild(a);
+ if(o.related&&o.related.length){const r=document.createElement('div');r.className='chips';r.style.marginTop='10px';const l=document.createElement('span');l.className='note';l.style.width='100%';l.textContent='Ұқсас сұрақтар:';r.appendChild(l);
+  o.related.forEach(q=>{const b=document.createElement('button');b.type='button';b.textContent=q.length>70?q.slice(0,70)+'…':q;b.onclick=()=>ask(q);r.appendChild(b)});d.appendChild(r)}$('#log').appendChild(d);d.scrollIntoView({behavior:'smooth',block:'nearest'});sfx.pop()}
 function meMsg(text){const d=document.createElement('div');d.className='msg me';d.textContent=text;$('#log').appendChild(d)}
 const SYS='Сен — Qazaq Tili Lab сайтындағы ҰБТ-ға дайындайтын ЖИ көмекшісің. Тыңдаушың — 11-сынып оқушысы. Тек қазақ тілінде (кирилл әрпімен), қысқа, нақты, мектеп бағдарламасына сай жауап бер. Тек қазақ тілі мен қазақ әдебиеті тақырыптарына көмектес; басқа пән туралы сұраса, сыпайы түрде тек осы екі пәнге көмектесетініңді айт және topic үшін "none" қайтар. Сұрақта қате алғышарт болса, оны түзет. Сенімсіз дерек болса, оқулықтан тексеруге кеңес бер, ойдан дерек құрастырма. Оқу қорының тақырыптары (id: атауы): '+T.map(t=>t.id+': '+t.name).join('; ')+'. Сұрақты ең жақын бір тақырыпқа байланыстыр. Төмендегі оқу қорының ережелерімен жауабыңды салыстыр, оларға қайшы келме: '+T.map(t=>'['+t.id+'] '+t.rule+' Мысал: '+t.ex).join(' ')+' Жауап беру алдында фактіні (автор, шығарма, жыл, кейіпкер, грамматикалық термин) іштей қайта тексер; дәл білмесең, соны ашық айт. Жауапты ТЕК JSON түрінде қайтар: {"topic":"<id немесе none>","answer":"2–5 сөйлемдік түсіндірме","example":"бір қысқа мысал","tip":"келесі оқу қадамы, бір сөйлем"}';
 let busy=false;
@@ -524,10 +548,11 @@ async function ask(text){text=text.trim();if(!text||busy)return;busy=true;meMsg(
  let o=null;
  if(sample){try{
   /* Әр сұрақ жеке жіберіледі: алдыңғы сұрақ пен кэш жаңа жауапқа араласпайды */
-  const v=await sample.json([{role:'user',content:SYS+'\n\nОҚУШЫНЫҢ СҰРАҒЫ (тек осыған жауап бер): «'+text+'»'}],{modelTier:'complex',cache:false});
+  const ref=kbSearch(text).slice(0,3).map(x=>x.d.a).join(' | ');
+  const v=await sample.json([{role:'user',content:SYS+(ref?'\n\nОқу қорынан табылған тексерілген деректер (сұраққа қатысты болса, соларға сүйен): '+ref:'')+'\n\nОҚУШЫНЫҢ СҰРАҒЫ (тек осыған жауап бер): «'+text+'»'}],{modelTier:'complex',cache:false});
   if(v&&typeof v.answer==='string'){o={topic:tById(v.topic)?v.topic:null,answer:v.answer,example:typeof v.example==='string'?v.example:'',tip:typeof v.tip==='string'?v.tip:''}}}
   catch(e){if(e&&e.code==='not_granted'){sample=null;aiModeNote()}else if(e&&e.code==='rate_limited')toast('ЖИ сұраныс шегіне жетті, біраз күте тұр')}}
- if(!o){const t=localTopic(text);o=t?{topic:t.id,answer:t.rule,example:t.ex,tip:'«Жаттығуға өту» батырмасын басып, осы тақырыптан 5 сұрақ орында.',offline:true}:{answer:'Бұл сұрақты оқу қорындағы тақырыпқа байланыстыра алмадым. Сұрақты нақтырақ жаз: мысалы, ереже атауын немесе шығарма мен автордың атын қос.',offline:true}}
+ if(!o)o=kbAnswer(text);
  ty.remove();botMsg(o);busy=false}
 $('#cform').onsubmit=e=>{e.preventDefault();ask($('#cin').value)};
 $('#cin').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask($('#cin').value)}});
