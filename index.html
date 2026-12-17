@@ -413,7 +413,12 @@ function bookCard(b){const links=b.l.map(x=>{const[t,u,k]=x;
 /* ---------- сайт ішіндегі кітап оқырманы (PDF.js) ---------- */
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';let pdfP=null,rd=null,rdZoom=1,rdObs=null,rdBound=false;
 function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);return pdfP||(pdfP=new Promise((ok,no)=>{const s=document.createElement('script');s.src=PDFJS+'pdf.min.js';s.onload=()=>{if(!window.pdfjsLib){pdfP=null;return no(new Error('pdfjs'))}pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+'pdf.worker.min.js';ok(pdfjsLib)};s.onerror=()=>{pdfP=null;no(new Error('pdfjs'))};document.head.appendChild(s)}))}
-async function bookSrc(k,u){if(k!=='yd')return u;const r=await fetch('https://cloud-api.yandex.net/v1/disk/public/resources/download?public_key='+encodeURIComponent(u));if(!r.ok)throw new Error('yd');return (await r.json()).href}
+async function bookSrc(k,u,onP){if(k!=='yd')return {url:u};const r=await fetch('https://cloud-api.yandex.net/v1/disk/public/resources/download?public_key='+encodeURIComponent(u),{referrerPolicy:'no-referrer'});if(!r.ok)throw new Error('yd');const href=(await r.json()).href;
+ /* Яндекс Диск басқа сайттан келген сұрауды (Referer) қабылдамайды, сондықтан файлды referrer-сіз өзіміз жүктейміз */
+ const d=await fetch(href,{referrerPolicy:'no-referrer'});if(!d.ok)throw new Error('yd '+d.status);const tot=+d.headers.get('content-length')||0;
+ if(!d.body||!tot)return {data:new Uint8Array(await d.arrayBuffer())};const rd=d.body.getReader(),parts=[];let got=0;
+ for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onP&&onP(got,tot)}
+ const buf=new Uint8Array(got);let o=0;for(const x of parts){buf.set(x,o);o+=x.length}return {data:buf}}
 function rdBind(){if(rdBound)return;rdBound=true;
  $('#rdClose').onclick=closeReader;$('#rdIn').onclick=()=>rdSetZoom(rdZoom*1.25);$('#rdOut').onclick=()=>rdSetZoom(rdZoom/1.25);
  addEventListener('keydown',e=>{if(e.key==='Escape'&&rd)closeReader()});
@@ -432,8 +437,8 @@ async function rdDraw(r,el,W){try{const pg=await r.doc.getPage(+el.dataset.n);if
 async function openReader(k,u,title){rdBind();const r={};rd=r;rdZoom=1;stopSpeak&&stopSpeak();
  $('#reader').hidden=false;document.body.classList.add('rdOpen');$('#rdTitle').textContent=title;$('#rdExt').href=u;$('#rdPages').innerHTML='';$('#rdNum').textContent='';$('#rdBar').style.width='0';
  const msg=$('#rdMsg');msg.hidden=false;msg.textContent='Кітап жүктеліп жатыр… Алғашқы ашылуы біраз уақыт алуы мүмкін.';
- try{const lib=await loadPdfJs(),src=await bookSrc(k,u);if(rd!==r)return;
-  const task=lib.getDocument({url:src});r.task=task;task.onProgress=p=>{if(rd===r&&p.total)$('#rdBar').style.width=Math.min(100,p.loaded/p.total*100)+'%'};
+ try{const prog=(l,t)=>{if(rd===r&&t)$('#rdBar').style.width=Math.min(100,l/t*100)+'%'};const lib=await loadPdfJs(),src=await bookSrc(k,u,prog);if(rd!==r)return;
+  const task=lib.getDocument(src);r.task=task;if(src.url)task.onProgress=p=>prog(p.loaded,p.total);
   r.doc=await task.promise;if(rd!==r){r.doc.destroy();return}
   const p1=await r.doc.getPage(1),v=p1.getViewport({scale:1});r.ratio=v.height/v.width;
   msg.hidden=true;$('#rdBar').style.width='100%';$('#rdBody').scrollTop=0;rdLayout()}
