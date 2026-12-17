@@ -381,16 +381,16 @@ $('#ttabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tf=b.dat
 function topicCard(t){return `<article class="card"><span class="tag">${D.subjects[t.s]}</span><h3>${t.name}</h3><p>${t.rule}</p><div class="ex">${t.ex}</div><div class="src">${t.books}</div><div class="row"><button class="ghost" data-train="${t.id}">Жаттығу орындау</button><button class="soft" data-say="${t.id}" aria-label="Ережені тыңдау">Тыңдау</button></div></article>`}
 function renderTopics(){$('#tgrid').innerHTML=T.filter(t=>tf==='all'||t.s===tf).map(topicCard).join('')}
 document.addEventListener('click',e=>{
- const tr=e.target.closest('[data-train]');if(tr){closeModal();startQuiz(shuffle(Q.filter(q=>q.t===tr.dataset.train)).slice(0,5),'Жаттығу: '+tById(tr.dataset.train).name,'practice');return}
+ const tr=e.target.closest('[data-train]');if(tr){closeModal();startQuiz(shuffle(Q.filter(q=>q.t===tr.dataset.train&&!isGen(q))).slice(0,5),'Жаттығу: '+tById(tr.dataset.train).name,'practice');return}
  const sy=e.target.closest('[data-say]');if(sy){const t=tById(sy.dataset.say);speak(t.name+'. '+t.rule+' Мысал: '+t.ex,sy);return}
  const g=e.target.closest('[data-go]');if(g){e.preventDefault();const k=g.dataset.go;
-  if(k==='diag'){const L=[];T.forEach(t=>{const c=Q.filter(q=>q.t===t.id&&q.type!=='ctx');L.push(shuffle(c)[0])});startQuiz(L,'Бастапқы тест','diag')}
+  if(k==='diag'){const L=[];T.forEach(t=>{const c=Q.filter(q=>q.t===t.id&&q.type!=='ctx'&&!isGen(q));L.push(shuffle(c)[0])});startQuiz(L,'Бастапқы тест','diag')}
   if(k==='ubt-lang')startQuiz(ubt('lang'),'ҰБТ үлгісіндегі сынақ: Қазақ тілі','ubt');
   if(k==='ubt-lit')startQuiz(ubt('lit'),'ҰБТ үлгісіндегі сынақ: Қазақ әдебиеті','ubt');}
  const tp=e.target.closest('[data-topic]');if(tp)openTopic(tp.dataset.topic);
 });
 /* ҰБТ құрылымы: 1–25 бір жауап (1 балл), 26–30 мәтінмен жұмыс (1 балл), 31–35 сәйкестендіру (2 балл), 36–40 бірнеше жауап (2 балл) = 40 сұрақ, 50 балл */
-function ubt(s){const ids=T.filter(t=>t.s===s).map(t=>t.id),P=Q.filter(q=>ids.includes(q.t)&&!/^AI/.test(q.id));const by=(k,n)=>shuffle(P.filter(q=>q.type===k)).slice(0,n);
+function ubt(s){const ids=T.filter(t=>t.s===s).map(t=>t.id),P=Q.filter(q=>ids.includes(q.t)&&!isGen(q));const by=(k,n)=>shuffle(P.filter(q=>q.type===k)).slice(0,n);
  const ctx=P.filter(q=>q.type==='ctx');const cs=shuffle([...new Set(ctx.map(q=>q.ctx))]);const C=cs.flatMap(c=>ctx.filter(q=>q.ctx===c)).slice(0,5);
  return [...by('one',25),...C,...by('match',5),...by('multi',5)]}
 const maxPts=q=>q.type==='multi'||q.type==='match'?2:1;
@@ -477,9 +477,10 @@ function bars(list){return list.map(x=>{const p=Math.round(x.p*100);return `<div
 
 /* ---------- күндік жаттығу ---------- */
 function practiceSet(){const W=weakTopics().filter(x=>x.p===null||x.p<.85).slice(0,2).map(x=>x.t.id);const ids=W.length?W:shuffle(T).slice(0,2).map(t=>t.id);
- const pool=Q.filter(q=>ids.includes(q.t)).sort((a,b)=>(S.seen[a.id]||0)-(S.seen[b.id]||0)+(Math.random()-.5));return{ids,list:pool.slice(0,5)}}
+ const pool=Q.filter(q=>ids.includes(q.t)&&!isGen(q)).sort((a,b)=>(S.seen[a.id]||0)-(S.seen[b.id]||0)+(Math.random()-.5));return{ids,list:pool.slice(0,5)}}
 function renderPractice(){const W=weakTopics();const done=S.hist.some(h=>h.mode==='practice'&&new Date(h.ts).toDateString()===new Date().toDateString());
  $('#prLead').textContent=W.length?'Жаттығу ең төмен нәтижелі тақырыптардан құралады. Бұрын көрмеген сұрақтар бірінші беріледі.':'Әлі нәтиже жоқ. Алдымен бастапқы тест тапсырсаң, жаттығу әлсіз тақырыптарға бейімделеді.';
+ $('#prAI').textContent=sample?'ЖИ жаңа мысал құрастырсын':'Жаңа мысалдар құрастыру';
  $('#prWeak').innerHTML=(done?'<p class="tag">Бүгінгі жаттығу орындалды</p>':'')+(W.filter(x=>x.p!==null).length?'<h3>Тақырыптар бойынша деңгейің</h3>'+bars(W.filter(x=>x.p!==null).slice(0,6)):'')}
 $('#prStart').onclick=()=>{const s=practiceSet();startQuiz(s.list,'Күндік жаттығу','practice')};
 
@@ -527,7 +528,7 @@ const same=(a,b)=>{if(a===b)return true;const[s,l]=a.length<b.length?[a,b]:[b,a]
 let DOCS=null;
 function buildDocs(){const L=[];
  (window.QTL_KB||[]).forEach((d,i)=>L.push({id:'k'+i,t:d.t,key:sig(d.k),body:sig(d.a),q:d.k,a:d.a}));
- Q.filter(q=>!/^AI/.test(q.id)).forEach(q=>{let right;if(q.type==='match')right=q.pairs.map(p=>p[0]+' — '+p[1]).join('; ');else right=(Array.isArray(q.a)?q.a:[q.a]).map(i=>q.o[i]).join(', ');
+ Q.filter(q=>!isGen(q)).forEach(q=>{let right;if(q.type==='match')right=q.pairs.map(p=>p[0]+' — '+p[1]).join('; ');else right=(Array.isArray(q.a)?q.a:[q.a]).map(i=>q.o[i]).join(', ');
   L.push({id:q.id,t:q.t,key:sig(q.q+' '+right),body:sig(q.e),q:q.q,a:'Жауабы: '+right+'. '+q.e})});
  DOCS=L}
 function kbSearch(text){if(!DOCS)buildDocs();const qs=[...new Set(sig(text))];if(!qs.length)return[];
@@ -566,9 +567,44 @@ async function ask(text){text=text.trim();if(!text||busy)return;busy=true;meMsg(
 $('#cform').onsubmit=e=>{e.preventDefault();ask($('#cin').value)};
 $('#cin').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask($('#cin').value)}});
 
+/* ---------- ЖИ жоқ кезде: оқу қорынан жаңа сұрақтар құрастыру ----------
+   1) Білім қорындағы «Ұғым — анықтама» жазбаларынан: анықтамадағы ұғымның өзі жасырылады, оқушы ұғымды табады.
+      Қате нұсқалар сол санаттан (термин / шығарма / тұлға) және сол пәннен алынады.
+   2) Сәйкестендіру сұрақтарының әр жұбынан екі жаңа сұрақ: «сол жақ → оң жақ» және керісінше.
+   Сұрақтардың id-і тұрақты (Gk…, Gp…), сондықтан қателер дәптерінде бет жаңарғаннан кейін де сақталады. */
+const LETTERS=/[A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүІіҺһ]+(?:-[A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүІіҺһ]+)*/g;
+const GEN=(()=>{const out=[],KB=window.QTL_KB||[];
+ const SKIP=new Set(['Синоним','Сөйлем мүшелері: тұрлаулы мүшелер','Абайдың әкесі','«Қозы Көрпеш']);
+ const LIT_TERMS=new Set(['Жырау','Толғау','Ауыз әдебиеті','Батырлар жыры','Мақал']);
+ const items=[];
+ KB.forEach((e,i)=>{const m=/^([^—.]{2,40}?)\s—\s([\s\S]+)$/.exec(e.a);if(!m)return;const h=m[1].trim();if(SKIP.has(h))return;
+  const tp=tById(e.t);if(!tp)return;
+  const cat=h.startsWith('«')?'work':(['jyr','ala','xx','aua'].includes(e.t)&&!LIT_TERMS.has(h)?'person':'term');
+  const shown=h.replace(/\s*\([^)]*\)/g,'').trim();
+  const stems=(shown.match(LETTERS)||[]).filter(w=>w.length>=4).map(w=>w.toLowerCase().slice(0,Math.min(w.length,5)));
+  let def='';m[2].split(/(?<=[.!?])\s+/).forEach(s=>{if(!def||(def+' '+s).length<=230)def=def?def+' '+s:s});
+  def=def.replace(LETTERS,w=>stems.some(s=>w.toLowerCase().startsWith(s))?'…':w);
+  items.push({i,t:e.t,s:tp.s,cat,shown,def,full:e.a})});
+ items.forEach(it=>{const same=items.filter(x=>x!==it&&x.cat===it.cat&&x.s===it.s&&x.shown!==it.shown);
+  const near=shuffle(same.filter(x=>x.t===it.t)),far=shuffle(same.filter(x=>x.t!==it.t));
+  const dis=[...new Set([...near,...far].map(x=>x.shown))].slice(0,3);if(dis.length<3)return;
+  const lead={term:'Бос орынға сәйкес ұғымды табыңыз: ___ — ',work:'Бос орынға сәйкес шығарманы табыңыз: «___» — ',person:'Бос орынға сәйкес тұлғаны табыңыз: ___ — '}[it.cat];
+  out.push({id:'Gk'+it.i,t:it.t,type:'one',q:lead+it.def,o:[it.shown,...dis],a:0,e:it.full})});
+ Q.filter(q=>q.type==='match').forEach(mq=>{const what=mq.q.replace(/\s*сәйкестендіріңіз\.?$/,'').toLowerCase();
+  mq.pairs.forEach((p,k)=>{
+   out.push({id:'Gp'+mq.id+'_'+k+'f',t:mq.t,type:'one',q:'«'+p[0]+'» — дұрыс сәйкесін табыңыз ('+what+').',o:[p[1],...mq.pairs.filter((_,j)=>j!==k).map(x=>x[1])],a:0,e:mq.e});
+   out.push({id:'Gp'+mq.id+'_'+k+'r',t:mq.t,type:'one',q:'«'+p[1]+'» қайсысына сәйкес келеді? ('+what+')',o:[p[0],...mq.pairs.filter((_,j)=>j!==k).map(x=>x[0])],a:0,e:mq.e})})});
+ out.forEach(q=>Q.push(q));window.QTL_GEN=out;return out})();
+const isGen=q=>/^(AI|G)/.test(q.id);
+function genSet(ids,n){const by=L=>L.sort((a,b)=>(S.seen[a.id]||0)-(S.seen[b.id]||0)+(Math.random()-.5));
+ let L=by(GEN.filter(q=>ids.includes(q.t)));
+ if(L.length<n){const subj=new Set(ids.map(id=>tById(id).s));L=L.concat(by(GEN.filter(q=>!ids.includes(q.t)&&subj.has(tById(q.t).s))))}
+ return L.slice(0,n)}
+
 /* ---------- ЖИ жаңа сұрақ құрастыру ---------- */
 $('#prAI').onclick=async()=>{const box=$('#prGen');
- if(!sample){box.innerHTML='<div class="card"><p>ЖИ әзірге қосылмаған. Оның орнына оқу қорынан жаттығу бастаңыз.</p></div>';return}
+ if(!sample){const s=practiceSet(),L=genSet(s.ids,5);box.innerHTML='';
+  startQuiz(shuffle(L),'Жаңа мысалдар: '+s.ids.map(id=>tById(id).name).join(', '),'practice');return}
  const s=practiceSet(),t=tById(s.ids[0]);box.innerHTML=`<div class="card"><span class="tag">ЖИ сұрақ құрастырып жатыр · ${t.name}</span><div class="typing"><span></span><span></span><span></span></div></div>`;
  try{const v=await sample.json('11-сынып оқушысына ҰБТ деңгейіндегі бір жаңа тест сұрағын қазақ тілінде құрастыр. Тақырып: '+t.name+'. Ереже: '+t.rule+' Сұрақ осы ереже мен мектеп бағдарламасына сай болсын, тек бір дұрыс жауап, 4 нұсқа, нұсқалар бір-бірінен анық ерекшеленсін, даулы фактілер қолданба. ТЕК JSON қайтар: {"q":"сұрақ","o":["","","",""],"a":<дұрыс нұсқа индексі 0–3>,"e":"1–2 сөйлемдік түсіндірме"}',{modelTier:'default',cache:false});
   if(!v||typeof v.q!=='string'||!Array.isArray(v.o)||v.o.length!==4||![0,1,2,3].includes(v.a))throw 0;
