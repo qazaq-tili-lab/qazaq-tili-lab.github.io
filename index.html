@@ -409,7 +409,8 @@ const PCOL={'Атамұра':'#1d6a4c','Мектеп':'#1f4e6a','Арман-ПВ
 function bookCard(b){const key=bkey(b),own=saved[key],title=b.g+'-сынып · '+b.p+(b.st?' · '+b.st:'');
  const links=b.l.map(x=>{const[t,u,k]=x;
   if(k==='pdf'||k==='yd')return own?'':`<button class="bl" type="button" data-rd="${k}" data-u="${esc(u)}" data-t="${esc(title+(t==='Сайтта оқу'?'':' · '+t))}">📖 ${esc(t)}</button>`;
-  if(k==='epub')return own?'':`<a class="bl2" href="${esc(u)}" rel="noopener">⬇ ${esc(t)}</a>`;
+  if(k==='epub'){if(own)return'';const lbl=/бөлім/.test(t)?t.replace(' (EPUB)',''):'Сайтта оқу';
+   return (BK.proxy?`<button class="bl" type="button" data-rd="px" data-u="${esc(u)}" data-t="${esc(title+(lbl==='Сайтта оқу'?'':' · '+lbl))}">📖 ${esc(lbl)}</button>`:'')+`<a class="bl2" href="${esc(u)}" rel="noopener">⬇ ${esc(t)}</a>`}
   return `<a class="bl2" href="${esc(u)}" target="_blank" rel="noopener">${esc(t)} ↗</a>`}).join('');
  const mine=own?`<button class="bl" type="button" data-own="${esc(key)}" data-t="${esc(title)}">📱 Кітапты ашу</button><button class="bl2" type="button" data-del="${esc(key)}" aria-label="Сақталған кітапты өшіру">✕ Өшіру</button>`
   :`<label class="bl2 fpick">📂 Файлды таңдау<input type="file" accept=".pdf,.epub,application/pdf,application/epub+zip" data-pick="${esc(key)}"></label>`;
@@ -476,7 +477,7 @@ async function openEpub(blob,title,pk){const r=rdOpenShell(title,'');r.pk=pk;con
   rend.themes.default({body:{'background':'#fff','color':'#1b1b1b','line-height':'1.55'},img:{'max-width':'100%'}});
   $('#epPrev').onclick=()=>rend.prev();$('#epNext').onclick=()=>rend.next();
   rend.on('keyup',e=>{if(e.key==='ArrowRight')rend.next();if(e.key==='ArrowLeft')rend.prev()});
-  rend.on('relocated',l=>{if(rd!==r)return;try{localStorage.setItem(pk,l.start.cfi)}catch(e){}const d=l.start.displayed;$('#rdNum').textContent=d?d.page+' / '+d.total:''});
+  rend.on('relocated',l=>{if(rd!==r)return;try{localStorage.setItem(pk,l.start.cfi)}catch(e){}const n=book.spine.length;$('#rdNum').textContent=n>1?(l.start.index+1)+' / '+n:''});
   let last=null;try{last=localStorage.getItem(pk)}catch(e){}
   try{await rend.display(last||undefined)}catch(e){await rend.display()}}
  catch(e){if(rd!==r)return;msg.hidden=false;msg.textContent='EPUB кітапты ашу мүмкін болмады. Алғаш ашқанда оқу құралы интернеттен жүктеледі: интернетке қосылып, қайта көріңіз. Болмаса кітаптың PDF нұсқасын таңдаңыз.'}}
@@ -484,7 +485,14 @@ function closeReader(){const r=rd;rd=null;if(rdObs)rdObs.disconnect();if(r){try{
 $('#bbody').addEventListener('click',e=>{const o=e.target.closest('[data-own]'),d=e.target.closest('[data-del]'),b=e.target.closest('[data-rd]');
  if(o){sfx.pop();openOwn(o.dataset.own,o.dataset.t);return}
  if(d){if(!confirm('Осы құрылғыда сақталған кітапты өшіресіз бе? Файлды кейін қайта таңдауға болады.'))return;idbReq('readwrite',s=>s.delete(d.dataset.del)).catch(()=>{}).then(()=>{delete saved[d.dataset.del];renderBooks()});return}
- if(b){sfx.pop();openReader(b.dataset.rd,b.dataset.u,b.dataset.t)}});
+ if(b){sfx.pop();if(b.dataset.rd==='px')openProxied(b.dataset.u,b.dataset.t);else openReader(b.dataset.rd,b.dataset.u,b.dataset.t)}});
+/* Атамұра мен Мектеп кітаптары: өткізгіш сервер арқылы баспаның өз сайтынан сол сәтте алынады (сайтта сақталмайды) */
+async function openProxied(u,title){const r=rdOpenShell(title,'');const msg=$('#rdMsg');msg.textContent='Кітап баспаның сайтынан жүктеліп жатыр… Алғашқы ашылуы біраз уақыт алуы мүмкін.';
+ try{const d=await fetch(BK.proxy.replace(/\/$/,'')+'/?u='+encodeURIComponent(u));if(!d.ok)throw new Error('px '+d.status);const tot=+d.headers.get('content-length')||0,parts=[];let got=0;
+  if(d.body&&tot){const rr=d.body.getReader();for(;;){const{done,value}=await rr.read();if(done)break;if(rd!==r){rr.cancel();return}parts.push(value);got+=value.length;$('#rdBar').style.width=Math.min(100,got/tot*100)+'%'}}else parts.push(new Uint8Array(await d.arrayBuffer()));
+  if(rd!==r)return;const ct=d.headers.get('content-type')||'',blob=new Blob(parts,{type:ct});
+  if(/pdf/i.test(ct)||/\.pdf$/i.test(u))openReader('own',blob,title,'qtl-pos-'+u);else openEpub(blob,title,'qtl-pos-'+u)}
+ catch(e){if(rd!==r)return;msg.innerHTML='Кітапты осы жерде ашу мүмкін болмады (интернет байланысын тексеріңіз). Кітапты <b>«⬇ Кітап (EPUB)»</b> батырмасымен жүктеп алуға болады.'}}
 $('#bbody').addEventListener('change',e=>{const i=e.target.closest('input[data-pick]');if(!i||!i.files||!i.files[0])return;const lab=i.closest('label');if(lab)lab.firstChild.textContent='⏳ Сақталып жатыр… ';saveOwn(i.dataset.pick,i.files[0])});
 loadSaved().then(()=>{if($('#v-books')&&$('#bgr').innerHTML)renderBooks()});
 function renderBooks(){

@@ -13,6 +13,7 @@ const AR=id=>"https://www.armanpv.com/_files/ugd/f18fa9_"+id+".pdf";
 window.QTL_BOOKS={
  sources:[["gov.kz: 1-11-сынып оқулықтарының электрондық нұсқалары","https://www.gov.kz/memleket/entities/edu/documents/details/892700?lang=kk"],
           ["gov.kz: 1-11 сынып оқулықтарының электрондық нұсқаларына сілтеме","https://www.gov.kz/org/edu/documents/details/353117?lang=kk"]],
+ proxy:"https://qtl-books.qazaq-tili-lab.workers.dev", // Cloudflare Worker мекенжайы (cloudflare-worker/worker.js): Атамұра мен Мектептің EPUB кітаптарын сайт ішінде ашу үшін
  pubs:["Атамұра","Мектеп","Арман-ПВ","Жазушы"],
  list:[
   {g:5,p:"Атамұра",a:"А. Ақтанова, А. Жундибаева",y:2017,l:[["Кітап (EPUB)",AE("eUwZmR8fBAir3kV","2505_Kazak%20adebiet%205kl.epub"),"epub"],["Баспа беті",AT(""),"page"]]},
