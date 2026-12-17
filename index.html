@@ -135,6 +135,14 @@ select.good{border-color:var(--ok)}select.wrong{border-color:var(--bad)}
 .composer{display:flex;gap:10px;position:sticky;bottom:12px;background:#06291ef0;padding:10px;border-radius:22px;border:1px solid var(--line)}
 .composer textarea{flex:1;resize:none;min-height:48px;max-height:160px;border-radius:14px;border:1.5px solid var(--line);background:#0a3627;padding:12px;font-size:16px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px;margin:14px 0 22px}
+.book{display:flex;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;animation:rise .5s both}
+.cover{flex:0 0 96px;height:136px;border-radius:8px 12px 12px 8px;background:linear-gradient(160deg,var(--pc),#06291e);border:1px solid #e2b84b66;box-shadow:inset 6px 0 0 #00000033,0 8px 18px #0006;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px 6px;color:var(--gold2)}
+.cover .cp{font-size:10px;letter-spacing:.06em;text-transform:uppercase;opacity:.85}.cover b{font-family:'Cormorant Garamond',Georgia,serif;font-size:15px;line-height:1.1;margin:6px 0}.cover .cg{font-family:'Cormorant Garamond',Georgia,serif;font-size:38px;font-weight:700;line-height:1}.cover .cs{font-size:10px;opacity:.85}
+.bi{flex:1;min-width:0}.bi h3{font-size:22px;margin:0 0 4px}.bi .note{margin:0 0 4px}
+.bls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.bl{display:inline-block;padding:8px 14px;border-radius:999px;background:linear-gradient(135deg,#d6a63a,#f6dc8a);color:#1b1405;font-weight:600;font-size:14px;text-decoration:none}
+.bst{margin:18px 0 0;font-size:24px}
+#bpub{margin-top:-6px}
 .chips button{background:#ffffff10;color:var(--ink);font-weight:500;font-size:14px;min-height:40px}
 .note{font-size:13px;color:var(--mute)}
 .speaking{animation:pulse 1s infinite}
@@ -190,7 +198,7 @@ footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mute);font-si
 <header><div class="wrap"><nav>
  <a class="brand" href="#home"><img src="logo.jpg" alt="">Qazaq Tili Lab</a>
  <div class="links" id="links">
-  <a href="#home">Басты бет</a><a href="#topics">Тақырыптар</a><a href="#notebook">Қателер дәптері</a><a href="#practice">Күндік жаттығу</a><a href="#results">Нәтижелер</a><a href="#ai">ЖИ көмекші</a><a href="#about">Жоба туралы</a>
+  <a href="#home">Басты бет</a><a href="#topics">Тақырыптар</a><a href="#books">Оқулықтар</a><a href="#notebook">Қателер дәптері</a><a href="#practice">Күндік жаттығу</a><a href="#results">Нәтижелер</a><a href="#ai">ЖИ көмекші</a><a href="#about">Жоба туралы</a>
  </div>
  <button class="sound" id="snd" aria-label="Дыбыс әсерлері" title="Дыбыс әсерлері">♪</button>
 </nav></div></header>
@@ -224,6 +232,15 @@ footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mute);font-si
  <p class="lead">Ережелер 10–11-сынып мектеп бағдарламасы бойынша қысқа түрде жазылды. Әр тақырыптан бірден жаттығуға өтуге болады.</p>
  <div class="tabs" id="ttabs"><button class="on" data-f="all">Барлығы</button><button data-f="lang">Қазақ тілі</button><button data-f="lit">Қазақ әдебиеті</button></div>
  <div class="grid" id="tgrid"></div>
+</section>
+
+<section class="view" id="v-books">
+ <h2>Әдебиет оқулықтары</h2>
+ <p class="lead">Төрт баспаның «Қазақ әдебиеті» оқулықтары, 5–11-сынып. Сыныпты және баспаны таңдаңыз. Оқулықтың электрондық нұсқасы баспаның ресми сайтында ашылады.</p>
+ <div class="tabs" id="bgr"></div>
+ <div class="tabs" id="bpub"></div>
+ <div id="bbody"></div>
+ <p class="note" id="bsrc" style="margin-top:22px"></p>
 </section>
 
 <section class="view" id="v-quiz"><div class="quiz" id="quiz"></div></section>
@@ -304,6 +321,7 @@ footer{border-top:1px solid var(--line);padding:26px 0;color:var(--mute);font-si
 <script>window.STANDALONE=true;window.FULL_AI="https://claude.ai/artifact/HLkgTjbdBX2Xxhi8b71izH"</script>
 <script src="data.js"></script>
 <script src="kb.js"></script>
+<script src="books.js"></script>
 <script>
 {
 const D=window.QTL, T=D.topics, Q=D.q;
@@ -367,15 +385,33 @@ function browserSpeak(text,end){
 function stopSpeak(){try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 
 /* ---------- маршрут ---------- */
-const views=['home','topics','quiz','notebook','practice','results','ai','about'];
+const views=['home','topics','books','quiz','notebook','practice','results','ai','about'];
 function route(){let h=location.hash.slice(1);if(!views.includes(h))h='home';if(h==='quiz'&&!run)h='home';
  $$('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+h));$$('#links a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+h));
- ({topics:renderTopics,notebook:renderNB,practice:renderPractice,results:()=>{renderResults();fillProf();renderJournal()},home:renderHome,about:renderAbout,ai:renderAI}[h]||(()=>{}))();
+ ({topics:renderTopics,books:renderBooks,notebook:renderNB,practice:renderPractice,results:()=>{renderResults();fillProf();renderJournal()},home:renderHome,about:renderAbout,ai:renderAI}[h]||(()=>{}))();
  scrollTo({top:0,behavior:"smooth"})}
 addEventListener('hashchange',route);
 function go(h){if(location.hash==='#'+h)route();else location.hash=h}
 
 /* ---------- тақырыптар ---------- */
+/* ---------- оқулықтар ---------- */
+const BK=window.QTL_BOOKS||{list:[],pubs:[],sources:[]};let bg=11,bp='all';
+const STN={'ҚГБ':'Қоғамдық-гуманитарлық бағыт','ЖМБ':'Жаратылыстану-математикалық бағыт'};
+const PCOL={'Атамұра':'#1d6a4c','Мектеп':'#1f4e6a','Арман-ПВ':'#4f3a6a','Жазушы':'#6a4a1f'};
+function bookCard(b){const links=b.l.map(x=>`<a class="bl" href="${esc(x[1])}" target="_blank" rel="noopener">${esc(x[0])} ↗</a>`).join('');
+ return `<article class="book"><div class="cover" style="--pc:${PCOL[b.p]||'#1d6a4c'}"><span class="cp">${esc(b.p)}</span><b>Қазақ әдебиеті</b><span class="cg">${b.g}</span><span class="cs">сынып${b.st?' · '+b.st:''}</span></div><div class="bi"><h3>${esc(b.p)}</h3><p class="note">${esc(b.a)}</p><p class="note">${b.y} жыл${b.note?' · '+esc(b.note):''}</p><div class="bls">${links}</div>${b.p==='Жазушы'?'<p class="note" style="margin:8px 0 0;font-size:13px">Баспа кітапханасында сыныпты таңдап жүктеңіз.</p>':''}</div></article>`}
+function renderBooks(){
+ $('#bgr').innerHTML=[5,6,7,8,9,10,11].map(g=>`<button class="${g===bg?'on':''}" data-g="${g}">${g}-сынып</button>`).join('');
+ $('#bpub').innerHTML=['all',...BK.pubs].map(p=>`<button class="${p===bp?'on':''}" data-p="${esc(p)}">${p==='all'?'Барлық баспа':esc(p)}</button>`).join('');
+ const L=BK.list.filter(b=>b.g===bg&&(bp==='all'||b.p===bp));
+ const groups=bg>=10?['ҚГБ','ЖМБ']:[null];
+ const missing=(bp==='all'?BK.pubs:[bp]).filter(p=>!BK.list.some(b=>b.g===bg&&b.p===p));
+ $('#bbody').innerHTML=groups.map(st=>{const G=L.filter(b=>(b.st||null)===st);if(!G.length)return'';return (st?`<h3 class="bst">${STN[st]}</h3>`:'')+`<div class="bgrid">${G.map(bookCard).join('')}</div>`}).join('')+
+  (missing.length?`<p class="note">${missing.map(esc).join(', ')}: ресми тізімде ${bg}-сыныпқа арналған «Қазақ әдебиеті» оқулығы жоқ.</p>`:'');
+ $('#bsrc').innerHTML='Дереккөз: ҚР Оқу-ағарту министрлігінің ресми тізімдері, '+BK.sources.map(x=>`<a href="${esc(x[1])}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join('; ')+'. Оқулық мәтіндері бұл сайтқа көшірілмеген: сілтемелер баспалардың өз сайттарына апарады.'}
+$('#bgr').onclick=e=>{const b=e.target.closest('button');if(!b)return;bg=+b.dataset.g;sfx.pop();renderBooks()};
+$('#bpub').onclick=e=>{const b=e.target.closest('button');if(!b)return;bp=b.dataset.p;sfx.pop();renderBooks()};
+
 let tf='all';
 $('#ttabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;tf=b.dataset.f;$$('#ttabs button').forEach(x=>x.classList.toggle('on',x===b));renderTopics()};
 function topicCard(t){return `<article class="card"><span class="tag">${D.subjects[t.s]}</span><h3>${t.name}</h3><p>${t.rule}</p><div class="ex">${t.ex}</div><div class="src">${t.books}</div><div class="row"><button class="ghost" data-train="${t.id}">Жаттығу орындау</button><button class="soft" data-say="${t.id}" aria-label="Ережені тыңдау">Тыңдау</button></div></article>`}
